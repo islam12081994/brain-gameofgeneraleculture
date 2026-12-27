@@ -27,6 +27,7 @@ from user.dashboard import handle_join_link, restore_room, user_dashboard      #
 from xp import notification, quests_page                                   # noqa: E402
 from user.game import play                                   # noqa: E402
 from clans import clans_page                               # noqa: E402
+from social import social_page                             # noqa: E402
 import i18n_auto                                           # noqa: E402
 
 
@@ -52,7 +53,7 @@ if role is None:                            # compte supprimé : on déconnecte
 restore_room(user)                          # retrouve sa room enregistrée (en attente ou en cours)
 handle_join_link(user)                      # lien / QR code ?room=CODE : rejoint directement la room
 
-pages = ["dashboard", "quests", "clans", "profile"]
+pages = ["dashboard", "quests", "clans", "social", "profile"]
 if role == ROLE_ADMIN:
     pages.append("admin")
 page = render_navbar(user, role, pages)
@@ -65,6 +66,8 @@ elif page == "quests":
     quests_page(user)
 elif page == "clans":
     clans_page(user)
+elif page == "social":
+    social_page(user)
 elif page == "profile":
     profile_space(user)
 else:

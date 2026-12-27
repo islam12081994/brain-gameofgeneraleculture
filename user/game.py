@@ -193,7 +193,8 @@ def _play_room(user: dict, room: dict) -> None:
 
     # partie terminée : résultats, classement détaillé (et correction de l'hôte)
     if room["status"] == rooms.FINISHED:
-        xp.record(user["username"], f"room:{room['id']}", rooms.get_answers(room["id"], user["id"]))
+        xp.record(user["username"], f"room:{room['id']}", rooms.get_answers(room["id"], user["id"]),
+                  rooms.list_questions(room["id"]))
         _final_live(room["id"], user["id"], wm)
         clans.bataille(room["id"])
         st.divider()
@@ -640,7 +641,7 @@ def _play_solo(user: dict) -> None:
 
     # 2) plus de question : écran de fin
     if en_attente is None:
-        xp.record(user["username"], "solo:" + solo.setdefault("xp_id", uuid.uuid4().hex), answers)
+        xp.record(user["username"], "solo:" + solo.setdefault("xp_id", uuid.uuid4().hex), answers, solo["questions"])
         if wm:
             st.success(t("g_finished"))
             st.subheader(t("g_your_points", points=_fmt(points)))

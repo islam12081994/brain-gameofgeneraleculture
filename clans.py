@@ -10,29 +10,72 @@ from contextlib import closing
 import streamlit as st
 
 import xp
+from avatar import PHOTO_RE, avatar_html, prepare_image
 from authentifications import DB_PATH, get_user_id
-from i18n import get_lang
+from i18n import get_lang, t
 from user import rooms
 
 MAX_MEMBRES = 30
-EMBLEMES = ("🐉", "🐺", "🦅", "🐯", "🦂", "🔥", "⚡", "🌙", "⚔️", "👑")
+# Avatars proposés pour un clan : ajoute les tiens, séparés par un espace.
+AVATARS = {
+    "animaux": "🦁 🐯 🐺 🦊 🐻 🐼 🐨 🐵 🦍 🐘 🦏 🦛 🐪 🦒 🐎 🦓 🦌 🐂 🐐 🐏 🐕 🐈 🐆 🐅 🐇 🦔 🦇 🦅 🦉 🦜 🦚 🦢 🐧 🐓 "
+               "🐍 🦎 🐊 🐢 🐉 🦖 🐙 🦑 🦈 🐬 🐳 🐠 🦀 🦂 🕷️ 🐝 🦋 🐞 🦄",
+    "personnages": "🥷 🧙 🧝 🧛 🧜 🧞 🧚 🦸 🦹 🤴 👸 👳 🧕 👲 🤵 👮 🕵️ 💂 👷 🧑‍🚀 🧑‍✈️ 🧑‍🚒 🧑‍⚕️ 🧑‍🔬 🧑‍💻 🧑‍🎓 🧑‍🏫 "
+                   "🧑‍🍳 🧑‍🎨 🧑‍🌾 🏇 🤺 🧗 🏄 🧘 👨 👩 🧔 👴 👵 👦 👧",
+    "symboles": "⚔️ 🛡️ 🏹 🗡️ 👑 🔥 ⚡ 🌙 ⭐ ☀️ 🌊 🌪️ ❄️ 🏔️ 🌴 🏰 🏯 🚀 💎 🧠 🎯 🏆",
+}
+
+
+def logo(embleme: str, taille: int = 28) -> str:
+    """HTML du clan : sa photo (ronde) ou son avatar."""
+    if PHOTO_RE.match(embleme or ""):
+        return avatar_html(embleme, "", taille)
+    return f'<span style="font-size:{int(taille * .8)}px">{html.escape(embleme or "")}</span>'
+
+
+def _en_ligne(embleme: str, taille: int = 28) -> str:
+    return f'<span style="display:inline-block;vertical-align:middle">{logo(embleme, taille)}</span>'
+
+
+def changer_embleme(user_id: int, embleme: str) -> None:
+    clan = mon_clan(user_id)
+    if clan and chef(clan[0]) == user_id:                  # seul le chef change l'image du clan
+        _requete("UPDATE clans SET emblem = ? WHERE id = ?", (embleme, clan[0]))
+
+
+def _choisir_embleme(tx: dict, cle: str):
+    """Avatar ou photo. Retourne l'image choisie, ou None si la photo envoyée est refusée."""
+    categorie = st.radio(tx["embleme"], list(AVATARS), format_func=lambda c: tx[c], horizontal=True,
+                         key=f"{cle}_cat")
+    choix = st.radio(tx["embleme"], AVATARS[categorie].split(), horizontal=True, key=f"{cle}_{categorie}",
+                     label_visibility="collapsed")
+    fichier = st.file_uploader(tx["photo"], type=["png", "jpg", "jpeg", "webp"], key=f"{cle}_photo")
+    if fichier is None:
+        return choix
+    photo, erreur = prepare_image(fichier.getvalue())      # même vérification que la photo de profil
+    if erreur:
+        st.error(t(erreur))
+        return None
+    st.markdown(logo(photo, 96), unsafe_allow_html=True)
+    return photo
+
 
 TXT = {
     "fr": {"titre": "Clans", "creer": "Créer un clan", "nom": "Nom du clan", "embleme": "Emblème",
            "rejoindre": "Rejoindre un clan", "code": "Code du clan", "quitter": "Quitter le clan",
            "membres": "Membres", "classement": "Classement des clans", "bataille": "Bataille des clans (moyenne par joueur)",
            "err_nom": "Nom déjà pris ou trop court (3 caractères minimum).", "err_code": "Code inconnu ou clan complet.",
-           "vide": "Aucun clan pour le moment.", "confirmer": "Je confirme vouloir quitter", "guerre": "Guerre de clans", "defier": "Clan à défier", "envoyer": "Lancer le défi", "recu": "{clan} vous défie", "accepter": "Accepter", "refuser": "Refuser", "attente": "Défi envoyé à {clan}", "salle": "Ta room en attente", "lier": "Utiliser cette room", "aucune_salle": "Crée une room dans le tableau de bord, puis reviens ici pour la lier à la guerre.", "code_salle": "Guerre contre {clan} : rejoignez la room avec ce code", "historique": "Historique des guerres", "direct": "Score en direct", "egalite": "Égalité", "seul_chef": "Seul le chef gère les guerres.", "chef": "Chef"},
+           "vide": "Aucun clan pour le moment.", "confirmer": "Je confirme vouloir quitter", "guerre": "Guerre de clans", "defier": "Clan à défier", "envoyer": "Lancer le défi", "recu": "{clan} vous défie", "accepter": "Accepter", "refuser": "Refuser", "attente": "Défi envoyé à {clan}", "salle": "Ta room en attente", "lier": "Utiliser cette room", "aucune_salle": "Crée une room dans le tableau de bord, puis reviens ici pour la lier à la guerre.", "code_salle": "Guerre contre {clan} : rejoignez la room avec ce code", "historique": "Historique des guerres", "direct": "Score en direct", "egalite": "Égalité", "seul_chef": "Seul le chef gère les guerres.", "chef": "Chef", "photo": "Photo du clan (facultatif, remplace l'avatar)", "animaux": "Animaux", "personnages": "Personnages", "symboles": "Symboles", "changer": "Changer l'image du clan", "enregistrer": "Enregistrer"},
     "en": {"titre": "Clans", "creer": "Create a clan", "nom": "Clan name", "embleme": "Emblem",
            "rejoindre": "Join a clan", "code": "Clan code", "quitter": "Leave the clan",
            "membres": "Members", "classement": "Clan ranking", "bataille": "Clan battle (average per player)",
            "err_nom": "Name already taken or too short (3 characters minimum).", "err_code": "Unknown code or full clan.",
-           "vide": "No clan yet.", "confirmer": "I confirm I want to leave", "guerre": "Clan war", "defier": "Clan to challenge", "envoyer": "Send challenge", "recu": "{clan} challenges you", "accepter": "Accept", "refuser": "Decline", "attente": "Challenge sent to {clan}", "salle": "Your waiting room", "lier": "Use this room", "aucune_salle": "Create a room in the dashboard, then come back to link it to the war.", "code_salle": "War against {clan}: join the room with this code", "historique": "War history", "direct": "Live score", "egalite": "Draw", "seul_chef": "Only the chief manages wars.", "chef": "Chief"},
+           "vide": "No clan yet.", "confirmer": "I confirm I want to leave", "guerre": "Clan war", "defier": "Clan to challenge", "envoyer": "Send challenge", "recu": "{clan} challenges you", "accepter": "Accept", "refuser": "Decline", "attente": "Challenge sent to {clan}", "salle": "Your waiting room", "lier": "Use this room", "aucune_salle": "Create a room in the dashboard, then come back to link it to the war.", "code_salle": "War against {clan}: join the room with this code", "historique": "War history", "direct": "Live score", "egalite": "Draw", "seul_chef": "Only the chief manages wars.", "chef": "Chief", "photo": "Clan photo (optional, replaces the avatar)", "animaux": "Animals", "personnages": "Characters", "symboles": "Symbols", "changer": "Change the clan picture", "enregistrer": "Save"},
     "ar": {"titre": "العشائر", "creer": "أنشئ عشيرة", "nom": "اسم العشيرة", "embleme": "الشعار",
            "rejoindre": "انضم إلى عشيرة", "code": "رمز العشيرة", "quitter": "غادر العشيرة",
            "membres": "الأعضاء", "classement": "ترتيب العشائر", "bataille": "معركة العشائر (المعدل لكل لاعب)",
            "err_nom": "الاسم مستعمل أو قصير جدا (3 أحرف على الأقل).", "err_code": "رمز غير معروف أو العشيرة ممتلئة.",
-           "vide": "لا توجد عشائر بعد.", "confirmer": "أؤكد أنني أريد المغادرة", "guerre": "حرب العشائر", "defier": "العشيرة المراد تحديها", "envoyer": "أرسل التحدي", "recu": "{clan} تتحداكم", "accepter": "قبول", "refuser": "رفض", "attente": "تم إرسال التحدي إلى {clan}", "salle": "غرفتك في الانتظار", "lier": "استعمل هذه الغرفة", "aucune_salle": "أنشئ غرفة من لوحة التحكم ثم عد لربطها بالحرب.", "code_salle": "حرب ضد {clan}: انضموا إلى الغرفة بهذا الرمز", "historique": "سجل الحروب", "direct": "النتيجة المباشرة", "egalite": "تعادل", "seul_chef": "القائد فقط يدير الحروب.", "chef": "القائد"},
+           "vide": "لا توجد عشائر بعد.", "confirmer": "أؤكد أنني أريد المغادرة", "guerre": "حرب العشائر", "defier": "العشيرة المراد تحديها", "envoyer": "أرسل التحدي", "recu": "{clan} تتحداكم", "accepter": "قبول", "refuser": "رفض", "attente": "تم إرسال التحدي إلى {clan}", "salle": "غرفتك في الانتظار", "lier": "استعمل هذه الغرفة", "aucune_salle": "أنشئ غرفة من لوحة التحكم ثم عد لربطها بالحرب.", "code_salle": "حرب ضد {clan}: انضموا إلى الغرفة بهذا الرمز", "historique": "سجل الحروب", "direct": "النتيجة المباشرة", "egalite": "تعادل", "seul_chef": "القائد فقط يدير الحروب.", "chef": "القائد", "photo": "صورة العشيرة (اختياري، تعوّض الرمز)", "animaux": "حيوانات", "personnages": "شخصيات", "symboles": "رموز", "changer": "تغيير صورة العشيرة", "enregistrer": "حفظ"},
 }
 
 
@@ -239,7 +282,13 @@ def clans_page(user: dict) -> None:
     clan = mon_clan(uid)
 
     if clan:
-        st.subheader(f"{clan[3]} {clan[1]}")
+        st.markdown(f'<h3>{_en_ligne(clan[3], 72)} {html.escape(clan[1])}</h3>', unsafe_allow_html=True)
+        if chef(clan[0]) == uid:
+            with st.expander(tx["changer"]):
+                image = _choisir_embleme(tx, "clan_modif")
+                if st.button(tx["enregistrer"], key="clan_save", disabled=image is None):
+                    changer_embleme(uid, image)
+                    st.rerun()
         st.write(tx["code"])
         st.code(clan[2])                                # à partager avec les amis
         st.write(f'**{tx["membres"]}**')
@@ -254,8 +303,8 @@ def clans_page(user: dict) -> None:
         creation, adhesion = st.tabs([tx["creer"], tx["rejoindre"]])
         with creation:
             nom = st.text_input(tx["nom"], max_chars=24, key="clan_nom")
-            embleme = st.selectbox(tx["embleme"], EMBLEMES, key="clan_embleme")
-            if st.button(tx["creer"], key="clan_creer", type="primary"):
+            embleme = _choisir_embleme(tx, "clan_nouveau")
+            if st.button(tx["creer"], key="clan_creer", type="primary", disabled=embleme is None):
                 if creer(uid, user["username"], nom, embleme):
                     st.rerun()
                 st.error(tx["err_nom"])
@@ -272,7 +321,7 @@ def clans_page(user: dict) -> None:
     if not lignes:
         st.info(tx["vide"])
     for rang, (total, nb, nom, emb) in enumerate(lignes, start=1):
-        st.markdown(f"**{rang}.** {emb} {html.escape(nom)} : {total} XP ({nb} 👤)", unsafe_allow_html=True)
+        st.markdown(f"**{rang}.** {_en_ligne(emb)} {html.escape(nom)} : {total} XP ({nb} 👤)", unsafe_allow_html=True)
 
 
 def bataille(room_id: int) -> None:
@@ -298,5 +347,5 @@ def bataille(room_id: int) -> None:
     st.subheader(tx["bataille"])
     classement = sorted(equipes.items(), key=lambda e: -sum(e[1]) / len(e[1]))
     for rang, ((emb, nom), scores) in enumerate(classement, start=1):
-        st.markdown(f"**{rang}.** {emb} {html.escape(nom)} : {sum(scores) / len(scores):.2f} ({len(scores)} 👤)",
+        st.markdown(f"**{rang}.** {_en_ligne(emb)} {html.escape(nom)} : {sum(scores) / len(scores):.2f} ({len(scores)} 👤)",
                     unsafe_allow_html=True)

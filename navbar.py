@@ -18,7 +18,7 @@ from i18n import language_selector, t
 from interface_auth import logout_button
 from themes import seal_for
 
-ICONS = {"dashboard": "🧠", "quests": "⭐", "clans": "🚩", "profile": "👤", "admin": "🛡️"}
+ICONS = {"dashboard": "🧠", "quests": "⭐", "clans": "🚩", "social": "💬", "profile": "👤", "admin": "🛡️"}
 
 # Couleurs : texte crème très clair (#FFF6E0) sur fond sombre, or clair (#F0CF8A) pour les accents
 CSS = """
