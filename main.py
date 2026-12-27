@@ -24,8 +24,9 @@ from interface_auth import require_auth                      # noqa: E402
 from themes import apply_theme, slot_for_page                               # noqa: E402
 from navbar import render_navbar                             # noqa: E402
 from user.dashboard import handle_join_link, restore_room, user_dashboard      # noqa: E402
-from xp import quests_page                                   # noqa: E402
+from xp import notification, quests_page                                   # noqa: E402
 from user.game import play                                   # noqa: E402
+from clans import clans_page                               # noqa: E402
 import i18n_auto                                           # noqa: E402
 
 
@@ -51,16 +52,19 @@ if role is None:                            # compte supprimé : on déconnecte
 restore_room(user)                          # retrouve sa room enregistrée (en attente ou en cours)
 handle_join_link(user)                      # lien / QR code ?room=CODE : rejoint directement la room
 
-pages = ["dashboard", "quests", "profile"]
+pages = ["dashboard", "quests", "clans", "profile"]
 if role == ROLE_ADMIN:
     pages.append("admin")
 page = render_navbar(user, role, pages)
+notification()
 apply_theme(user, slot=slot_for_page(page))   # couleurs + fond du thème (dashboard / room / game) ; pas de thème sur la connexion
 
 if page == "admin":
     admin_space(user)
 elif page == "quests":
     quests_page(user)
+elif page == "clans":
+    clans_page(user)
 elif page == "profile":
     profile_space(user)
 else:

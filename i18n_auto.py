@@ -12,6 +12,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import clans
 import themes
 import xp
 from i18n import DEFAUT, LANGUES, LANGUES_IA, TEXTES, get_lang
@@ -49,6 +50,7 @@ def _sources() -> dict:
     s = {f"t:{k}": v for k, v in TEXTES[DEFAUT].items()}
     s.update({f"ui:{k}": v for k, v in themes.UI[DEFAUT].items() if isinstance(v, str)})
     s.update({f"xp:{k}": v for k, v in xp.TXT[DEFAUT].items()})
+    s.update({f"clan:{k}": v for k, v in clans.TXT[DEFAUT].items()})
     return s
 
 
@@ -112,3 +114,4 @@ def activer() -> None:
     themes.UI[lang] = {**themes.UI[DEFAUT], **partie("ui:")}
     themes.LANG_INDEX[lang] = 1                           # noms des thèmes en anglais
     xp.TXT[lang] = {**xp.TXT[DEFAUT], **partie("xp:")}
+    clans.TXT[lang] = {**clans.TXT[DEFAUT], **partie("clan:")}

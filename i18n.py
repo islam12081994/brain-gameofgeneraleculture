@@ -1318,3 +1318,6 @@ def language_selector(where: str = "sidebar", key: str = "lang_widget", compact:
 TEXTES["fr"]["nav_quests"] = "Quêtes"
 TEXTES["en"]["nav_quests"] = "Quests"
 TEXTES["ar"]["nav_quests"] = "المهام"
+TEXTES["fr"]["nav_clans"] = "Clans"
+TEXTES["en"]["nav_clans"] = "Clans"
+TEXTES["ar"]["nav_clans"] = "العشائر"

@@ -28,6 +28,7 @@ import uuid
 
 import streamlit as st
 
+import clans
 import xp
 from loader import show_gif
 from i18n import LANGUES, get_lang, ia_language, t, tm
@@ -194,6 +195,7 @@ def _play_room(user: dict, room: dict) -> None:
     if room["status"] == rooms.FINISHED:
         xp.record(user["username"], f"room:{room['id']}", rooms.get_answers(room["id"], user["id"]))
         _final_live(room["id"], user["id"], wm)
+        clans.bataille(room["id"])
         st.divider()
         _classement(room["id"], len(questions), user["id"], True, wm)
         if est_hote:
@@ -241,6 +243,7 @@ def _play_room(user: dict, room: dict) -> None:
         return
 
     if room["phase"] == rooms.REVIEW:
+        clans.score_direct(room["id"])      # score de guerre entre deux questions
         _review(room["code"], room["id"], q, idx, room["host_id"], user["id"], total, wm)
     else:
         _prev_result(questions, answers, idx, wm)
